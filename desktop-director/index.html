@@ -596,7 +596,7 @@
       <div class="dirSeg">
         <button type="button" data-seg="comeback" data-val="0" class="on">不指定</button><button type="button" data-seg="comeback" data-val="1">左边反杀</button><button type="button" data-seg="comeback" data-val="2">右边反杀</button>
       </div>
-      <p class="dirHint">反杀方血量低于 40% 时伤害×2、承伤×0.5、移速×1.15、技能冷却×0.5，血量回满到 45% 以上后失效；没有无敌，不锁血，看着就是正常翻盘。</p>
+      <p class="dirHint">反杀方血量低于 30% 时伤害×2、承伤×0.5、移速×1.15、技能冷却×0.5，血量回满到 35% 以上后失效；每局两次随机锁血（致命伤害锁到 1-10 点血，不飘字），看着就像运气好。</p>
     </section>
     <section class="dirSec">
       <h3>伤害倍率</h3>
@@ -3687,6 +3687,10 @@ function dealDamage(target, amount, source, opts){
   /* 真希&真依：任一姐妹倒下都触发天与咒缚（真希先倒下由真依抵挡代死） */
   if (target.hp <= 0 && target.type === "makimai" && handleTwinFatal(target)){
     return amount; /* 真依抵挡：真希满血觉醒，本次致命伤害不判负 */
+  }
+  /* 导演版：反杀方主球随机锁血（每局两次，锁到 1-10 点随机血量；不飘字不给特效） */
+  if (target.hp <= 0 && typeof DIRECTOR !== "undefined" && DIRECTOR.tryLock(target, source)){
+    return amount; /* 锁住了：本次致命伤害不判负 */
   }
   if (target.hp <= 0){
     target.hp = 0; target.alive = false;
@@ -20196,8 +20200,9 @@ window.__duel = {
 /* 导演版工作台（仅电脑版导演版）：必赢 / 丝血反杀 / 左右分开的伤害倍率与冷却倍率 / 慢动作。
    左右以界面为准：1 = 左边（titleL，内部 side 0），2 = 右边（titleR，内部 side 1）。
    必赢/反杀的选择在开局快照（局中改动下一局生效）；倍率与慢动作实时生效。
-   反杀：主球血量低于 40% 时激活（伤害×2、承伤×0.5、移速×1.15、技能冷却×0.5），回满到 45% 以上失效；
-   没有无敌、不锁血，血量到 0 还是会输，看着就是正常翻盘。
+   反杀：主球血量低于 30% 时激活（伤害×2、承伤×0.5、移速×1.15、技能冷却×0.5），回满到 35% 以上失效；
+   每局两次随机锁血：反杀方主球被致命伤害打中时，锁到 1-10 点随机血量（不飘字、不给特效，
+   看着就像运气好）；两次用完后致命伤害正常判负。
    必赢：指定方伤害×2、承伤×0.5、技能冷却×0.5（光加伤害不够，不可靠的技能得多放几次才打得出来）。 */
 var DIRECTOR = {
   mustWin: 0, comeback: 0,
@@ -20205,6 +20210,7 @@ var DIRECTOR = {
   cdMul: { 1: 1, 2: 1 },
   slowmo: true, slowmoFactor: 0.3, slowmoT: 0,
   comebackActive: { 1: false, 2: false },
+  locksLeft: 2, /* 本局反杀方剩余随机锁血次数 */
   activeMustWin: 0, activeComeback: 0, active: false,
 
   /* 开局快照：同边既必赢又反杀时，必赢的加成整局不生效，让反杀能真正触发
@@ -20213,6 +20219,7 @@ var DIRECTOR = {
     this.activeMustWin = (this.mustWin !== 0 && this.mustWin === this.comeback) ? 0 : this.mustWin;
     this.activeComeback = this.comeback;
     this.comebackActive = { 1: false, 2: false };
+    this.locksLeft = 2;
     this.slowmoT = 0;
     this.active = true;
     this.updateStatus();
@@ -20249,9 +20256,8 @@ var DIRECTOR = {
     this.slowmoT = 0.6;
   },
 
-  /* 每帧检查反杀：主球血量低于 40% 激活，高于 45% 失效（回滞，避免反复横跳）。
-     40% 而不是 30%：实测 30% 时最弱的球还没翻盘就死了（10 局只赢 1 局），
-     40% 才有时间把翻盘打出来（最弱对阵 4/10，中等对阵 9/10）。 */
+  /* 每帧检查反杀：主球血量低于 30% 激活，高于 35% 失效（回滞，避免反复横跳）。
+     30% 比 40% 更极限（看着更像绝境），配合每局两次随机锁血才兜得住。 */
   tick: function(dt){
     if (!S || S.phase !== "fight" || !this.active || this.activeComeback === 0) return;
     var ui = this.activeComeback, entry = null;
@@ -20262,16 +20268,33 @@ var DIRECTOR = {
       return;
     }
     var frac = m.hp / m.maxHp;
-    if (!this.comebackActive[ui] && frac < 0.40){
+    if (!this.comebackActive[ui] && frac < 0.30){
       this.comebackActive[ui] = true;
       addText(m.x, m.y - m.r - 26, "绝境反杀！", "#fbbf24", 24);
       addParticles(m.x, m.y, 24, "#fbbf24", 220, 0.6, 4);
       this.triggerSlowmo();
       this.updateStatus();
-    } else if (this.comebackActive[ui] && frac > 0.45){
+    } else if (this.comebackActive[ui] && frac > 0.35){
       this.comebackActive[ui] = false;
       this.updateStatus();
     }
+  },
+
+  /* 随机锁血：反杀方主球被敌方致命伤害打中时，锁到 1-10 点随机血量，每局两次。
+     只锁主球（titleMainEntry 返回的当前主球），召唤物/分身不锁；自伤不锁；
+     不飘字、不给特效、不触发慢动作，看着就像运气好。两次用完后正常判负。 */
+  tryLock: function(target, source){
+    if (!this.active || this.activeComeback === 0 || this.locksLeft <= 0) return false;
+    if (!target || target.isClone || target.isShikigami || target.isCurse) return false;
+    if (target.side + 1 !== this.activeComeback) return false;
+    if (!source || source.side === target.side) return false; /* 只锁敌方伤害，自伤不锁 */
+    if (typeof titleMainEntry !== "function") return false;
+    var entry = titleMainEntry(target.side);
+    if (!entry || entry.entity !== target) return false;
+    this.locksLeft -= 1;
+    target.hp = 1 + Math.floor(Math.random() * 10);
+    this.updateStatus();
+    return true;
   },
 
   /* 状态行：用 plain 话说明当前剧本 */
@@ -20285,6 +20308,7 @@ var DIRECTOR = {
       parts.push("左边反杀" + (this.comebackActive[1] ? "（进行中）" : ""));
     else if (this.comeback === 2)
       parts.push("右边反杀" + (this.comebackActive[2] ? "（进行中）" : ""));
+    if (this.comeback !== 0) parts.push("锁血剩 " + this.locksLeft + " 次");
     var dL = this.dmgMul[1], dR = this.dmgMul[2], cL = this.cdMul[1], cR = this.cdMul[2];
     if (dL !== 1 || dR !== 1) parts.push("伤害 左" + dL + "× 右" + dR + "×");
     if (cL !== 1 || cR !== 1) parts.push("冷却 左" + cL + "× 右" + cR + "×");
