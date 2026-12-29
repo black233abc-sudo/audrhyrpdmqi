@@ -357,20 +357,18 @@
 
 /* ---------- 桌面横屏版（本地导出包专用）：宽屏横向排布，窄屏保持原样 ---------- */
 @media (min-width: 1000px) {
-  #app { max-width: 1480px; padding: 16px 22px 20px; }
-  /* 对战时标题居中对齐竞技场：右侧 330px 控制栏 + 20px 间距不计入标题宽度 */
-  #app:has(#battleView:not([hidden])) #vsTitle { margin-right: 350px; }
+  #app { max-width: 1720px; padding: 16px 22px 20px; }
   /* 选球：左列出战位 / 地图 / 说明 / 按钮，右列球名单 */
   #selectView { display: grid; grid-template-columns: minmax(400px, 470px) minmax(0, 1fr); column-gap: 20px; align-items: start; }
   #selectView > .slots, #selectView > .bossSlots, #selectView > .mapRow, #selectView > .modeRow,
   #selectView > #mapDescWrap, #selectView > .bottomBar { grid-column: 1; }
   #selectView > .panel { grid-column: 2; grid-row: 1 / span 10; }
   #ballGrid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  /* 对战：竞技场居左、按视口高度自适应缩放；控制与血条放右侧栏 */
-  #battleView { display: grid; grid-template-columns: minmax(0, 1fr) 330px; column-gap: 20px; align-items: start; }
-  #battleView > #arenaWrap { grid-column: 1; grid-row: 1 / span 3; width: min(100%, calc(100dvh - 120px)); margin: 0 auto; }
-  #battleView > .controls { grid-column: 2; grid-row: 1; flex-wrap: wrap; margin-top: 0; }
-  #battleView > #hpPanel { grid-column: 2; grid-row: 2; grid-template-columns: minmax(0, 1fr); }
+  /* 对战：血条放左栏、竞技场居中、控制放右栏；标题居中正对竞技场 */
+  #battleView { display: grid; grid-template-columns: 330px minmax(0, 1fr) 330px; column-gap: 20px; align-items: start; }
+  #battleView > #arenaWrap { grid-column: 2; grid-row: 1 / span 3; width: min(100%, calc(100dvh - 120px)); margin: 0 auto; }
+  #battleView > .controls { grid-column: 3; grid-row: 1; flex-wrap: wrap; margin-top: 0; }
+  #battleView > #hpPanel { grid-column: 1; grid-row: 1; grid-template-columns: minmax(0, 1fr); }
   /* 排行：居中收窄 */
   #rankView > .panel { max-width: 920px; margin: 0 auto; }
 }
