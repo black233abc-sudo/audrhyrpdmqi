@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>小球对决</title>
+<link rel="stylesheet" href="assets/css/game.css" />
+</head>
+<body>
+<main id="app">
+  <h1 id="vsTitle"><span class="side" id="titleL"></span><span class="vs">VS</span><span class="side" id="titleR"></span></h1>
+
+  <!-- 选球 -->
+  <section id="selectView">
+    <div class="slots">
+      <button class="slot" id="slotL" type="button" aria-label="为队伍1选球">
+        <canvas width="192" height="192"></canvas>
+        <span class="sname"></span>
+        <span class="stag"><b>队伍 1</b> · 点我选球</span>
+      </button>
+      <div class="vsBadge">VS</div>
+      <button class="slot" id="slotR" type="button" aria-label="为队伍2选球">
+        <canvas width="192" height="192"></canvas>
+        <span class="sname"></span>
+        <span class="stag"><b>队伍 2</b> · 点我选球</span>
+      </button>
+    </div>
+
+    <!-- 新宿 Boss 模式出战位：队伍 2~3 人 VS Boss（选新宿地图时显示） -->
+    <div class="slots bossSlots" id="bossSlots" hidden>
+      <div class="teamSlots" id="teamSlots">
+        <button class="slot teamSlot" id="teamSlot0" type="button" aria-label="为队伍第1人选球">
+          <canvas width="192" height="192"></canvas>
+          <span class="sname"></span>
+          <span class="stag"><b>队伍 1</b></span>
+        </button>
+        <button class="slot teamSlot" id="teamSlot1" type="button" aria-label="为队伍第2人选球">
+          <canvas width="192" height="192"></canvas>
+          <span class="sname"></span>
+          <span class="stag"><b>队伍 2</b></span>
+        </button>
+        <button class="slot teamSlot" id="teamSlot2" type="button" aria-label="为队伍第3人选球" hidden>
+          <canvas width="192" height="192"></canvas>
+          <span class="sname"></span>
+          <span class="stag"><b>队伍 3</b></span>
+        </button>
+      </div>
+      <div class="vsBadge">VS</div>
+      <button class="slot bossSlot" id="bossSlot" type="button" aria-label="为 Boss 选球">
+        <canvas width="192" height="192"></canvas>
+        <span class="sname"></span>
+        <span class="stag"><b>BOSS</b></span>
+      </button>
+    </div>
+
+    <div class="mapRow" role="group" aria-label="选择地图">
+      <span class="mapLabel">地图</span>
+      <button class="mapBtn on" id="mapClassicBtn" type="button" aria-pressed="true">
+        <span class="mname">原地图</span><span class="mdesc">400 · 原血量</span>
+      </button>
+      <button class="mapBtn" id="mapShinjukuBtn" type="button" aria-pressed="false">
+        <span class="mname">咒术交流会</span><span class="mdesc">600 · 血量×3</span>
+      </button>
+      <button class="mapBtn" id="mapCullingBtn" type="button" aria-pressed="false">
+        <span class="mname">死灭回游</span><span class="mdesc">900 · 血×4</span>
+      </button>
+      <button class="mapBtn" id="mapBossBtn" type="button" aria-pressed="false">
+        <span class="mname">新宿</span><span class="mdesc">1500 · Boss战</span>
+      </button>
+    </div>
+
+    <!-- 新宿模式选择：2v1 / 3v1（选新宿地图时显示） -->
+    <div class="mapRow modeRow" id="modeRow" role="group" aria-label="选择 Boss 模式" hidden>
+      <span class="mapLabel">模式</span>
+      <button class="mapBtn on" id="mode2Btn" type="button" aria-pressed="true">
+        <span class="mname">2v1</span><span class="mdesc">2 人打 Boss</span>
+      </button>
+      <button class="mapBtn" id="mode3Btn" type="button" aria-pressed="false">
+        <span class="mname">3v1</span><span class="mdesc">3 人打 Boss · Boss 更强</span>
+      </button>
+    </div>
+
+    <div class="panel">
+      <div class="panelHead">
+        <span class="teamTitle" id="teamTitle">队伍 1</span>
+        <span class="countTxt" id="countTxt">0 / 1</span>
+        <button class="miniBtn" id="randomBtn" type="button">随机</button>
+        <button class="miniBtn" id="clearBtn" type="button">清空</button>
+      </div>
+      <div id="ballGrid"></div>
+      <div id="skillDescWrap">
+        <button id="skillDescToggle" type="button" aria-expanded="false" aria-controls="skillDesc">
+          <span id="skillDescTitle">未选择角色</span>
+          <span id="skillDescState">展开</span>
+          <span id="skillDescChevron" aria-hidden="true">⌄</span>
+        </button>
+        <p id="skillDesc" class="empty" hidden>未选择角色</p>
+      </div>
+    </div>
+
+    <div id="mapDescWrap">
+      <button id="mapDescToggle" type="button" aria-expanded="false" aria-controls="ruleLine">
+        <span id="mapDescTitle">地图介绍 · 原地图</span>
+        <span id="mapDescState">展开</span>
+        <span id="mapDescChevron" aria-hidden="true">⌄</span>
+      </button>
+      <p class="ruleLine" id="ruleLine" hidden>自动对战 · 每球 200 血（甚尔球 300 血、真人球 270 血、原身宿球与十影宿球 260 血、虎杖球 220 血、真希&amp;真依各 150 血，原身宿球体型更大）· 先把对方打到 0 血获胜。索敌规则：敌方本体在攻击范围内优先打本体；本体不在范围内、召唤物在范围内，就打离自己最近的召唤物；都不在范围内继续追击本体。</p>
+    </div>
+    <div class="bottomBar">
+      <button class="btn btnGhost soundToggle" type="button" aria-label="静音">🔊</button>
+      <button class="btn btnGhost btnRank" id="rankBtn" type="button">胜率排行</button>
+      <button class="btn btnStart" id="startBtn" type="button">开始对战</button>
+    </div>
+  </section>
+
+  <!-- 胜率排行（25 人循环赛模拟，剔除新宿五条球、原身宿球与十影宿球；2026-12-26 加速模拟，原地图、咒术交流会、死灭回游各 1200 场，死灭回游为本轮专属平衡改动（含普通宿球解射程 800、火焰箭射程翻倍穿建筑）与鹿紫云打真人分身修复后新跑；其后钉崎连线改动、死灭回游本轮八项改动、普通宿球灼烧联动改回三道高速斩击（合计 8 点、620 速、穿楼扣建筑最大生命四分之一）、原身与十影无此联动与火焰箭灼烧 8 秒每秒 1 点、死灭回游羂索攻击范围 750 内有敌人才释放漩涡/漩涡速度降低三成/穿楼扣四分之一未重跑排行；其后普通五条与新宿五条所有地图苍/赫命中配对叠茈百分比（每对 +1% 最大生命、无上限）亦未重跑；其后钉崎连线 3→2、漏壶喷发 8→10/陨石 11→13、七海/虎杖所有地图技能附加 0.5% 最大生命且死灭回游 CD−0.5 秒、死灭回游里梅 CD×1/石流 CD×1.3、胀相穿血 CD 1.9 秒、伏黑惠重做（黑白双犬/玉犬/鵺/满象/贯牛/蟾蜍/圆鹿/魔虚罗 15%）、无限制茈与空间斩特效升级亦未重跑；其后通用索敌规则（本体在攻击范围内优先打本体、本体不在范围内打最近的召唤物）亦未重跑；其后普通宿傩御厨子领域斩回血改按命中目标数（每打中一个目标回 1 血、死灭回游翻倍，原身与十影不变）亦未重跑；其后钉崎连线改每两条 3 点（每条 1.5 点）、伏黑全部百分比伤害各减 0.7 个百分点（双犬 0.3%、玉犬/鵺 1.3%、满象/贯牛 2.3%）亦未重跑；其后伏黑鵺改红色常驻跟随视觉式神（CD 就绪在身边、触发逃生后随 8 秒 CD 消失、CD 结束重新出现，不攻击/不受伤害/不参与索敌）、钉崎连线改每两条 2.8 点（每条 1.4 点，乙骨复制锁定与 HUD 同步）、伏黑除双犬外百分比伤害再减 0.3 个百分点（鵺闪电 1.0%、满象/贯牛 2.0%，双犬 0.3%/玉犬 1.3% 不变）亦未全量重跑（仅甚尔/钉崎/伏黑局部重跑另存 JSON），表里为改动前数据；其后伏黑死灭回游 CD 倍率 1.2→1.4、所有能攻击的召唤物基础伤害 +1（所有地图，百分比召唤物在百分比外另加 1 点，脱兔/圆鹿/蟾蜍/大蛇不算攻击除外）、钉崎连线改每两条 2.6 点（每条 1.3 点）亦未全量重跑（仅伏黑/钉崎局部重跑另存 JSON），表里仍为改动前数据；其后无限制茈黑洞漩涡特效实装（只改特效时间轴约 3.5 秒）、伏黑死灭回游 CD 改回 ×1.5、钉崎连线改每两条 2.4 点（每条 1.2 点）亦未重跑；其后真人死灭回游专属 CD ×1.2 删除、改回地图 ×1.5（无专属加成）亦未重跑；其后乌鹭天空之网改每 5 秒存 1 层（撞墙或撞人减 1 秒 CD）、七海冲刺改每 3 秒触发（撞墙减 0.5 秒 CD）、石流花岗岩爆改每 5 秒触发、新宿 Boss 伤害倍率改为 2v1×1/3v1×1.3 且指定技能尺寸变为 3 倍亦未重跑；其后宿傩特效实装：解/远程解/十影解/三种捌/领域斩击改白边黑芯两端尖线条（解与捌长度×1.5、领域全图横穿）、捌加流血、零解改单线加菱形加末斩喷血加新音效、网格斩改白边黑芯十字堆叠斩面——纯特效，数值机制不变，不影响排行；其后回血飘字补齐：所有直接加血点（魔虚罗吸血、由基/里梅每秒回血、花御花田与禁锢尖刺回血、秤大奖持续回血、十影解回血、玉犬/真希回满）统一飘绿色 +N（21 号、小额 0.6 秒累计节流、大额立刻飘），伤害飘字显示数字超过 70 时字号变大两倍（21→42、28→56、指定字号同样×2、分身 15→30）——纯显示，数值机制不变，不影响排行；其后五条悟普通茈球体特效替换为 Implosion 帧重绘版（外淡紫虚线环+白色裂环+中心紫球白芯星芒+12 条贴球旋转线，按 p.r 缩放，普通/新宿/强化 huge/Boss×3 全换；6 股紫色闪电拖尾与电弧火花原样不动，无限制茈与乙骨复制茈不动，原版球体保留为 MURA_BALL_STYLE="original" 可切换分支）；其后茈球体外紫环 2.0→1.7×p.r（与内白环 1.43×p.r 间距约 12→6，14 个亮点/环间光点/12 条旋转线/吸入光点/辉光同步内收，中心紫球白芯星芒内白环不动）、全部旋转角速度×2（呼吸脉动频率不变）——纯特效，数值机制不变，不影响排行；其后 6 条粗漩涡线末端 2.46→1.95×p.r（螺旋张开 0.85→0.35）、6 条细线末端 2.22→1.85×p.r（张开 −0.7→−0.25）、吸入光点外沿 2.27→1.95×p.r、辉光外沿 2.55→2.0×p.r，线末端紧贴外紫环不再形成第二圈松外环，外紫环/内白环/紫球/白芯/星芒/转速/拖尾不动——纯特效，数值机制不变，不影响排行；其后回血飘字 0.6 秒节流全部移除（showHealText/healSlash/healTrueSlash 每次回血立刻飘绿色 +N、不累计，flushHealTextOf/flushHealTexts 与步进补飘一并删除，颜色字号回血量不变）——纯显示，不影响排行；其后修复死灭回游/新宿普通五条弹射赫卡墙角：+20% 几何加速无上限时速度爆炸、每帧横穿全场被墙夹住钉在墙角，改为撞墙镜像反射回场内+反弹最小向内分量 18%、速度封顶 2400、0.5 秒内多次弹射却 confined 小圈打转时朝敌方/中心脱困兜底，撞楼只在朝楼内运动时算弹射（贴面滑行不重复加速扣血）；弹射 +20%、伤害、6 秒存活、命中与弹射计数口径不变，非弹射赫不受影响，未重跑排行；其后十影空间斩特效颜色改白色剑气+红色刀光（副斩带底色浅紫→浅红、主斩带底色紫→红、网格裂纹光晕浅紫→浅红，白色细芯/白光闪/白裂线/白撕裂锯齿不动，普通网格斩白边黑芯不动）——纯特效，数值机制不变，不影响排行） -->
+  <section id="rankView" hidden>
+    <div class="panel">
+      <div class="rankHead">
+        <h2>咒术回战胜率排行</h2>
+        <button class="miniBtn" id="rankBackBtn" type="button">返回选球</button>
+      </div>
+      <div class="rankTabs" role="group" aria-label="选择排行地图">
+        <button class="rankTab on" id="rankClassicBtn" type="button" aria-pressed="true">原地图</button>
+        <button class="rankTab" id="rankShinjukuBtn" type="button" aria-pressed="false">咒术交流会</button>
+        <button class="rankTab" id="rankCullingBtn" type="button" aria-pressed="false">死灭回游</button>
+      </div>
+      <p class="rankHint" id="rankHint"></p>
+      <div id="rankList"></div>
+      <p class="rankNote" id="rankNote"></p>
+    </div>
+  </section>
+
+  <!-- 对战 -->
+  <section id="battleView" hidden>
+    <div id="arenaWrap">
+      <canvas id="arena" width="800" height="800"></canvas>
+      <div class="overlay" id="countOverlay" hidden><div id="countNum">3</div></div>
+      <div class="overlay" id="pauseOverlay" hidden><span>已暂停</span></div>
+      <div class="overlay" id="endOverlay" hidden>
+        <div class="endPanel">
+          <canvas id="winnerIcon" width="160" height="160"></canvas>
+          <div class="endTitle" id="endTitle"></div>
+          <div class="endStats" id="endStats"></div>
+          <div class="endBtns">
+            <button class="btn btnGhost" id="changeBtn" type="button">换球</button>
+            <button class="btn btnStart" id="rematchBtn" type="button">再来一局</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="controls">
+      <button class="ctlBtn" id="pauseBtn" type="button">⏸ 暂停</button>
+      <button class="ctlBtn" id="speedBtn" type="button">1× 速度</button>
+      <div id="timer"><small id="timerLabel">原地图</small><span id="timerText">0.0s</span></div>
+      <button class="ctlBtn soundToggle" type="button" aria-label="静音">🔊</button>
+      <button class="ctlBtn" id="quitBtn" type="button">换球</button>
+    </div>
+    <div id="hpPanel" aria-label="双方血量">
+      <div class="hpSide" id="hpSideL"></div>
+      <div class="hpSide" id="hpSideR"></div>
+    </div>
+  </section>
+</main>
+
+<!-- 代码结构（按加载顺序，均为经典脚本、共享全局）：
+     00-config 角色/地图配置 · 01-triggers 四种触发器 · 02-audio 音效
+     03-select 选球界面 · 04-rank 胜率排行 · 05-state 对战状态 · 05b-buildings 死灭回游建筑/补给
+     06-combat 伤害结算 · 07~09-skills 角色技能 · 09b-newchars 羂索/由基/花御/陀艮/日车/里梅/万 · 09c-ten-shadow 十影宿球 · 10-time-skills 时间触发
+     11-update 对局步进 · 12-render-ball 小球绘制 · 13-render-arena 竞技场/血条
+     14-main 流程控制与初始化 -->
+<script src="assets/js/00-config.js"></script>
+<script src="assets/js/01-triggers.js"></script>
+<script src="assets/js/02-audio.js"></script>
+<script src="assets/js/03-select.js"></script>
+<script src="assets/js/04-rank.js"></script>
+<script src="assets/js/05-state.js"></script>
+<script src="assets/js/05b-buildings.js"></script>
+<script src="assets/js/06-combat.js"></script>
+<script src="assets/js/07-skills-a.js"></script>
+<script src="assets/js/08-skills-b.js"></script>
+<script src="assets/js/09-skills-c.js"></script>
+<script src="assets/js/09b-newchars.js"></script>
+<script src="assets/js/09c-ten-shadow.js"></script>
+<script src="assets/js/10-time-skills.js"></script>
+<script src="assets/js/11-update.js"></script>
+<script src="assets/js/12-render-ball.js"></script>
+<script src="assets/js/13-render-arena.js"></script>
+<script src="assets/js/14-main.js"></script>
+</body>
+</html>
