@@ -526,6 +526,7 @@
       <button class="ctlBtn" id="speedBtn" type="button">1× 速度</button>
       <div id="timer"><small id="timerLabel">原地图</small><span id="timerText">0.0s</span></div>
       <button class="ctlBtn soundToggle" type="button" aria-label="静音">🔊</button>
+      <button class="ctlBtn" id="cleanBtn" type="button">纯净版</button>
       <button class="ctlBtn" id="quitBtn" type="button">换球</button>
     </div>
     <div id="hpPanel" aria-label="双方血量">
@@ -2327,8 +2328,10 @@ function applySilence(target, dur){
   return true;
 }
 
+var cleanMode = false; /* 纯净版开关：只飘纯数字（掉血 -N / 回血 +N），屏蔽技能名等文字 */
 function addText(x, y, str, color, size){
   if (S.headless || S.texts.length > 42) return;
+  if (cleanMode && !/^[+-]?\d+(\.\d+)?$/.test(String(str))) return; /* 纯净版：非纯数字的飘字一律不显示 */
   S.texts.push({ x:x, y:y, str:str, color:color, size:size||21, life:0.95, maxLife:0.95, vy:-52 });
 }
 function addParticles(x, y, n, color, spd, life, size){
@@ -19750,6 +19753,11 @@ $("speedBtn").addEventListener("click", function(){
   sfx("click");
   this.textContent = speedMul + "× 速度";
   this.classList.toggle("on", speedMul === 2);
+});
+$("cleanBtn").addEventListener("click", function(){
+  cleanMode = !cleanMode;
+  sfx("click");
+  this.classList.toggle("on", cleanMode);
 });
 
 /* 初始化 */
