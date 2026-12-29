@@ -41,9 +41,11 @@
       0 0 14px rgba(244,63,94,.85), 3px 4px 0 rgba(0,0,0,.55);
   }
   /* 标题两侧主球血条：左条向左缩、右条向右缩（朝中间 VS 靠拢），颜色跟侧边血条一致 */
-  #vsTitle .titleHp { width: 150px; height: 12px; background: #0d1526; border: 1px solid #263650; border-radius: 999px; overflow: hidden; align-self: center; display: flex; flex: none; }
+  #vsTitle .titleHp { width: 150px; height: 12px; background: #0d1526; border: 1px solid #263650; border-radius: 999px; overflow: hidden; align-self: center; display: flex; flex: none; position: relative; }
   #vsTitle .titleHp i { display: block; height: 100%; }
-  #vsTitle #titleHpR { justify-content: flex-end; }
+  /* 扣血方向：左条剩的血贴名字（从左往右扣），右条剩的血贴名字（从右往左扣） */
+  #vsTitle #titleHpL { justify-content: flex-end; }
+  #vsTitle .titleHpNum { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 800; line-height: 1; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.85); pointer-events: none; }
 
   /* ---------- 出战位 ---------- */
   .slots { display: flex; align-items: stretch; gap: 8px; margin-bottom: 9px; }
@@ -384,7 +386,7 @@
 </head>
 <body>
 <main id="app">
-  <h1 id="vsTitle"><span class="titleHp" id="titleHpL" style="display:none"><i class="hpFill"></i></span><span class="side" id="titleL"></span><span class="vs">VS</span><span class="side" id="titleR"></span><span class="titleHp" id="titleHpR" style="display:none"><i class="hpFill"></i></span></h1>
+  <h1 id="vsTitle"><span class="titleHp" id="titleHpL" style="display:none"><i class="hpFill"></i><b class="titleHpNum"></b></span><span class="side" id="titleL"></span><span class="vs">VS</span><span class="side" id="titleR"></span><span class="titleHp" id="titleHpR" style="display:none"><i class="hpFill"></i><b class="titleHpNum"></b></span></h1>
 
   <!-- 选球 -->
   <section id="selectView">
@@ -19577,6 +19579,12 @@ function makeHpRow(entry){
   hpPanelRows[entry.key] = { fill:fill, value:value, stacks:stacks, lastText:"", lastWidth:-1, lastClass:"", lastStacks:"" };
   return row;
 }
+/* 标题血条用的主球：该方第一个还活着的主球（Boss 方就是 Boss），全死了取第一个 */
+function titleMainEntry(side){
+  var mains = hpEntriesForSide(side).filter(function(e){ return e.main; });
+  for (var i=0;i<mains.length;i++){ if (mains[i].entity.hp > 0) return mains[i]; }
+  return mains[0] || null;
+}
 function updateHpPanel(){
   if (!S || typeof document === "undefined") return;
   var left = $("hpSideL"), right = $("hpSideR");
@@ -19645,17 +19653,19 @@ function updateHpPanel(){
     tR.style.display = showTitleHp ? "" : "none";
     if (showTitleHp){
       [[0, tL], [1, tR]].forEach(function(pair){
-        var mains = hpEntriesForSide(pair[0]).filter(function(e){ return e.main; });
-        var entry = null, i;
-        for (i=0;i<mains.length;i++){ if (mains[i].entity.hp > 0){ entry = mains[i]; break; } }
-        if (!entry) entry = mains[0];
-        var fill = pair[1].firstChild;
+        var entry = titleMainEntry(pair[0]);
+        var fill = pair[1].querySelector(".hpFill");
+        var num = pair[1].querySelector(".titleHpNum");
         if (entry && fill){
           var ratio = clamp((entry.entity.hp || 0) / Math.max(1, entry.entity.maxHp || 1), 0, 1);
           var w = Math.round(ratio * 1000) / 10;
           if (fill._w !== w){ fill._w = w; fill.style.width = w + "%"; }
           var cls = "hpFill" + (ratio <= 0.25 ? " low" : (ratio <= 0.5 ? " mid" : ""));
           if (fill._c !== cls){ fill._c = cls; fill.className = cls; }
+          if (num){
+            var txt = hpFormatValue(entry);
+            if (num._t !== txt){ num._t = txt; num.textContent = txt; }
+          }
         }
       });
     }
@@ -19667,18 +19677,111 @@ function updateHpPanel(){
 "use strict";
 /* 流程控制：开始/暂停/变速/结算、初始化、自测接口 __duel（无头模拟跑排行与回归验证用）。 */
 /* ================= 流程控制 ================= */
-/* ================= 回放录制：每局自动录制竞技场画面（含音效），结算后可保存为视频 ================= */
+/* ================= 回放录制：每局自动录制（含音效），结算后可保存为 mp4 视频 =================
+   录的是合成画布（800×864）：上部 64px 为标题行（名字 + VS + 两侧主球血条与血量数字），下部为竞技场画面 */
 var replayRecorder = null, replayChunks = [], replayBlob = null, replayMime = "", replayAudioDest = null;
+var replayCanvas = null, replayCtx = null, replayRaf = 0;
 function replaySupported(){
   var c = $("arena");
   return !!(window.MediaRecorder && c && c.captureStream);
+}
+function replayTitleH(){ return 64; }
+function replayRoundRect(ctx, x, y, w, h, r){
+  r = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function replayDrawTitle(ctx, W){
+  /* 标题行：[左血条 150][左名] VS [右名][右血条 150]，居中；血条扣血方向与页面一致（剩的血贴名字） */
+  var H = replayTitleH();
+  ctx.save();
+  ctx.fillStyle = "#05080f";
+  ctx.fillRect(0, 0, W, H);
+  var titleL = $("titleL"), titleR = $("titleR");
+  var nameL = titleL ? titleL.textContent : "？？？";
+  var nameR = titleR ? titleR.textContent : "？？？";
+  var colL = "#38bdf8", colR = "#fb7185";
+  try{
+    if (titleL) colL = getComputedStyle(titleL).color || colL;
+    if (titleR) colR = getComputedStyle(titleR).color || colR;
+  }catch(e){}
+  var barW = 150, barH = 12, gap = 10;
+  ctx.font = "900 28px sans-serif";
+  var wL = ctx.measureText(nameL).width, wR = ctx.measureText(nameR).width;
+  ctx.font = "italic 900 24px sans-serif";
+  var wVs = ctx.measureText("VS").width;
+  var total = barW + gap + wL + gap + wVs + gap + wR + gap + barW;
+  var x = (W - total) / 2, y = H / 2;
+  var drawBar = function(bx, entry, anchorRight){
+    ctx.save();
+    replayRoundRect(ctx, bx, y - barH / 2, barW, barH, barH / 2);
+    ctx.fillStyle = "#0d1526"; ctx.fill();
+    ctx.strokeStyle = "#263650"; ctx.lineWidth = 1; ctx.stroke();
+    if (entry){
+      var ratio = Math.max(0, Math.min(1, (entry.entity.hp || 0) / Math.max(1, entry.entity.maxHp || 1)));
+      var fw = Math.max(0, barW * ratio);
+      var fx = anchorRight ? bx + barW - fw : bx;
+      ctx.save();
+      replayRoundRect(ctx, bx, y - barH / 2, barW, barH, barH / 2);
+      ctx.clip();
+      ctx.fillStyle = ratio <= 0.25 ? "#ef4444" : (ratio <= 0.5 ? "#f59e0b" : "#22c55e");
+      if (fw > 0) ctx.fillRect(fx, y - barH / 2, fw, barH);
+      ctx.restore();
+      ctx.fillStyle = "#fff";
+      ctx.font = "800 10px sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.shadowColor = "rgba(0,0,0,.85)"; ctx.shadowBlur = 2; ctx.shadowOffsetY = 1;
+      ctx.fillText(hpFormatValue(entry), bx + barW / 2, y + 0.5);
+      ctx.shadowColor = "transparent"; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+    }
+    ctx.restore();
+  };
+  var eL = (typeof titleMainEntry === "function") ? titleMainEntry(0) : null;
+  var eR = (typeof titleMainEntry === "function") ? titleMainEntry(1) : null;
+  drawBar(x, eL, true); /* 左条：剩的血贴名字，从左往右扣 */
+  x += barW + gap;
+  ctx.fillStyle = colL; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+  ctx.font = "900 28px sans-serif";
+  ctx.fillText(nameL, x, y);
+  x += wL + gap;
+  ctx.fillStyle = "#fff";
+  ctx.font = "italic 900 24px sans-serif";
+  ctx.shadowColor = "rgba(244,63,94,.85)"; ctx.shadowBlur = 12;
+  ctx.fillText("VS", x, y);
+  ctx.shadowColor = "transparent"; ctx.shadowBlur = 0;
+  x += wVs + gap;
+  ctx.fillStyle = colR;
+  ctx.font = "900 28px sans-serif";
+  ctx.fillText(nameR, x, y);
+  x += wR + gap;
+  drawBar(x, eR, false); /* 右条：剩的血贴名字，从右往左扣 */
+  ctx.restore();
+}
+function replayDrawFrame(){
+  if (!replayCanvas || !replayCtx) return;
+  var arena = $("arena");
+  replayDrawTitle(replayCtx, replayCanvas.width);
+  if (arena) replayCtx.drawImage(arena, 0, replayTitleH(), replayCanvas.width, 800);
+  replayRaf = requestAnimationFrame(replayDrawFrame);
 }
 function startReplayRec(){
   stopReplayRec(true); /* 丢弃上一局未保存的录制 */
   replayBlob = null; replayMime = "";
   if (!replaySupported() || (typeof S !== "undefined" && S && S.headless)) return;
   try{
-    var stream = $("arena").captureStream(30);
+    if (!replayCanvas){
+      replayCanvas = document.createElement("canvas");
+      replayCanvas.width = 800;
+      replayCanvas.height = replayTitleH() + 800;
+      replayCtx = replayCanvas.getContext("2d");
+    }
+    replayRaf = requestAnimationFrame(replayDrawFrame);
+    var stream = replayCanvas.captureStream(30);
     var tracks = stream.getVideoTracks().slice();
     if (typeof AC !== "undefined" && AC && masterGain){
       replayAudioDest = AC.createMediaStreamDestination();
@@ -19686,7 +19789,9 @@ function startReplayRec(){
       tracks = tracks.concat(replayAudioDest.stream.getAudioTracks());
     }
     var mime = "";
-    ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].forEach(function(m){
+    /* 优先录 mp4（H.264 + AAC，手机/微信都能直接打开），不支持的浏览器自动回落到 webm */
+    ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4;codecs=avc1.42E01E", "video/mp4",
+     "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].forEach(function(m){
       if (!mime && window.MediaRecorder.isTypeSupported(m)) mime = m;
     });
     replayMime = mime;
@@ -19702,6 +19807,7 @@ function startReplayRec(){
   }catch(e){ replayRecorder = null; replayBlob = null; }
 }
 function stopReplayRec(discard){
+  if (replayRaf){ cancelAnimationFrame(replayRaf); replayRaf = 0; }
   if (replayRecorder){
     try{ if (replayRecorder.state !== "inactive") replayRecorder.stop(); }catch(e){}
     replayRecorder = null;
