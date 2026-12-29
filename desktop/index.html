@@ -5141,6 +5141,7 @@ function resolveRoll(b){
     sfx("jackpot");
     addParticles(b.x, b.y, 40, "#fbbf24", 280, 0.8, 5);
     S.shake = Math.max(S.shake, 6);
+    addText(b.x, b.y - b.r - 30, "大奖！", "#fbbf24", 26);
   } else {
     b.jackpotLow = Math.max(1, b.jackpotLow - 5);
     if (v <= 35){
@@ -5150,6 +5151,7 @@ function resolveRoll(b){
       var dir = foe.x >= ARENA/2 ? 1 : -1;
       S.trains.push({ x: dir > 0 ? -110 : ARENA + 110, y: foe.y, vx: dir * 620, life: 1.4 });
       dealDamage(foe, 15, b, { skill:true, pctDmg:0.02, color:"#fbbf24", big:true, kx:dir, ky:0, kpow:720 }); /* 火车撞 15 点 + 强击退；咒术交流会额外敌方最大生命 2% */
+      addText(b.x, b.y - b.r - 30, "火车撞！", "#fbbf24", 20);
     } else if (v <= 55){
       S.stats.doors++;
       maybeCopySkill(b, "door");
@@ -5162,6 +5164,7 @@ function resolveRoll(b){
         if (!controlImmune(foe)) addText(foe.x, foe.y - foe.r - 18, "眩晕", "#93c5fd", 18);
       }
       addParticles(foe.x, foe.y, 14, "#93c5fd", 150, 0.4, 3.5);
+      addText(b.x, b.y - b.r - 30, "车门夹！", "#93c5fd", 18);
     } else if (v <= 75){
       S.stats.healRoll++;
       maybeCopySkill(b, "healRoll");
@@ -5172,6 +5175,7 @@ function resolveRoll(b){
       b.feverUntil = S.time + 6;
       sfx("fever");
       addParticles(b.x, b.y, 24, "#f472b6", 220, 0.55, 4.5);
+      addText(b.x, b.y - b.r - 30, "发热！", "#f472b6", 18);
     }
   }
 }
@@ -14817,6 +14821,41 @@ function drawBall(ctx, b, t){
     ctx.setLineDash([9,8]); ctx.lineDashOffset = t*38;
     ctx.strokeStyle = "rgba(220,38,38,.8)"; ctx.lineWidth = 2.6;
     circle(ctx, x, y, r*1.6); ctx.stroke();
+    ctx.restore();
+  }
+  /* 秤摇奖：摇奖期间在球上方画一台老虎机，三位数字快速滚动（摇奖本身之前没有任何画面） */
+  if (b.type === "hakari" && b.hp != null && b.rollT > 0){
+    var slotW = 92, slotH = 32, slotX = x - slotW / 2, slotY = y - r - slotH - 12;
+    var pulse = 0.65 + Math.sin(t * 18) * 0.35;
+    ctx.save();
+    ctx.shadowColor = "#f59e0b"; ctx.shadowBlur = 14 * pulse;
+    ctx.fillStyle = "rgba(12,8,24,.92)";
+    ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = 2;
+    ctx.beginPath();
+    var rr = 8;
+    ctx.moveTo(slotX + rr, slotY);
+    ctx.arcTo(slotX + slotW, slotY, slotX + slotW, slotY + slotH, rr);
+    ctx.arcTo(slotX + slotW, slotY + slotH, slotX, slotY + slotH, rr);
+    ctx.arcTo(slotX, slotY + slotH, slotX, slotY, rr);
+    ctx.arcTo(slotX, slotY, slotX + slotW, slotY, rr);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.shadowBlur = 0;
+    /* 三位滚动数字：每 0.07 秒换一轮，与摇奖滴答声同节奏；三个转轮转速不同 */
+    var spin = Math.floor(t / 0.07);
+    ctx.fillStyle = "#fbbf24";
+    ctx.font = "900 21px monospace";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    for (var sd = 0; sd < 3; sd++){
+      var digit = (spin * (sd + 1) + sd * 3) % 10;
+      ctx.fillText(String(digit), slotX + slotW * (0.22 + sd * 0.28), slotY + slotH / 2 + 1);
+    }
+    ctx.restore();
+    /* 摇奖中的球身金色呼吸光圈 */
+    ctx.save();
+    ctx.strokeStyle = "rgba(251,191,36," + (0.35 + pulse * 0.45) + ")";
+    ctx.lineWidth = 2.5;
+    ctx.shadowColor = "#f59e0b"; ctx.shadowBlur = 10;
+    circle(ctx, x, y, r * 1.18 + Math.sin(t * 12) * 1.5); ctx.stroke();
     ctx.restore();
   }
   /* 血量不在球身上显示，统一看底部血条区 */
