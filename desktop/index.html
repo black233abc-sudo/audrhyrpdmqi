@@ -14834,6 +14834,9 @@ function drawBall(ctx, b, t){
   if (b.type === "hakari" && b.hp != null && (b.rollT > 0 || b.rollShowT > 0)){
     var rolling = b.rollT > 0;
     var slotW = 76, slotH = 32, slotX = x - slotW / 2, slotY = y - r - slotH - 12;
+    /* 球贴边时面板别画出画布外：贴顶墙放球下方，左右贴墙往里收 */
+    if (slotY < 2) slotY = y + r + 12;
+    slotX = Math.max(2, Math.min(800 - slotW - 2, slotX));
     var slotCol = rolling ? "#fbbf24" : (b.rollShowCol || "#e5e7eb");
     var slotNum = rolling ? (1 + (Math.floor(t / 0.07) * 37) % 100) : (b.rollShowV || 0);
     var pulse = rolling ? (0.65 + Math.sin(t * 18) * 0.35) : 1;
