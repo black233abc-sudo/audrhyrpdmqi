@@ -347,13 +347,10 @@
   }
 
 /* ---------- 桌面横屏版（本地导出包专用）：宽屏横向排布，窄屏保持原样 ---------- */
-.desktopNote { display: none; }
 @media (min-width: 1000px) {
   #app { max-width: 1480px; padding: 16px 22px 20px; }
-  .desktopNote {
-    display: block; margin: 14px 0 0; text-align: center;
-    color: #5d6c8a; font-size: 12.5px; letter-spacing: .04em;
-  }
+  /* 对战时标题居中对齐竞技场：右侧 330px 控制栏 + 20px 间距不计入标题宽度 */
+  #app:has(#battleView:not([hidden])) #vsTitle { margin-right: 350px; }
   /* 选球：左列出战位 / 地图 / 说明 / 按钮，右列球名单 */
   #selectView { display: grid; grid-template-columns: minmax(400px, 470px) minmax(0, 1fr); column-gap: 20px; align-items: start; }
   #selectView > .slots, #selectView > .bossSlots, #selectView > .mapRow, #selectView > .modeRow,
