@@ -675,10 +675,10 @@ var BALLS = [
     hpNote:"（200 血）",
     desc:[
       "粗糙咒力：撞人一直是 10 点伤害。",
-      "老虎机：每 3 秒摇一次奖，摇奖时还能正常动。",
-      "火车撞：摇奖摇出列车（35%），撞人 15 点还把人撞飞。",
-      "车门夹：摇奖摇出门夹（20%），夹住敌人眩晕 1 秒，不打伤害。",
-      "坐杀博徒：摇出大奖（起手 15%，越摇越容易中），无敌 8 秒还持续回血，伤害变 1.5 倍；摇出回血（20%）回 10 点，摇出狂热伤害和移速都变 1.4 倍、持续 6 秒。",
+      "老虎机：每 3 秒摇一次奖，摇出 1-100 的数字，摇奖时还能正常动。",
+      "火车撞：摇出 1-35，列车撞人 15 点还把人撞飞。",
+      "车门夹：摇出 36-55，夹住敌人眩晕 1 秒，不打伤害。",
+      "坐杀博徒：摇出 86-100 中大奖（每次没中下限降 5，越摇越容易中），无敌 8 秒还持续回血，伤害变 1.5 倍；摇出 56-75 回 10 点，摇出 76-85 狂热伤害和移速都变 1.4 倍、持续 6 秒。",
       "【咒术交流会】：撞人多打 1.5% 敌人最大生命的伤害，火车撞多打 2%。",
       "【死灭回游】：老虎机 CD 固定 3.5 秒；每摇一次奖，自己的伤害永久加 2%，没上限。"
     ] },
@@ -1891,7 +1891,7 @@ function baseEntity(typeId, side){
     growth: 0, getoOrbCount: 0, getoVortexCount: 0, summonIdx: 0, orbT: tuneOf(def, "orbFirst", 0.8), dragonSummoned: false, slitSummoned: false,
     dragonHitCount: 0, dragonDashUntil: 0, dragonDashPhase: "", dragonDashDmg: 0, dragonDashKind: "", dragonDashTarget: null, dragonDashChargeAt: 0,
     /* 秤 */
-    slotT: tuneOf(def, "slotCd", 3), rollT: 0, /* 秤：每 3 秒摇一次奖 */ rollTickT: 0, lastRoll: 0, jackpotLow: 86, hakariRollDmgStacks: 0, /* 死灭回游：秤每次摇奖永久 +2%自身伤害 */
+    slotT: tuneOf(def, "slotCd", 3), rollT: 0, /* 秤：每 3 秒摇一次奖 */ rollTickT: 0, lastRoll: 0, jackpotLow: 86, rollShowT: 0, rollShowV: 0, rollShowCol: "#e5e7eb", /* 开奖后数字定格显示 */ hakariRollDmgStacks: 0, /* 死灭回游：秤每次摇奖永久 +2%自身伤害 */
     feverUntil: 0, jackpotUntil: 0, jackpotHealAcc: 0,
     /* 甚尔灵活化：天逆鉾撞击三次或每 3.5 秒触发、内置 1.5 秒 CD、伤害减半封技 0.5 秒；游云撞击两次或每 3 秒触发、伤害减半 */
     yunCount: 0, yunUntil: 0, yunT: tuneOf(def, "yunEvery", 3),
@@ -5132,7 +5132,9 @@ function resolveRoll(b){
   var foe = foeOf(b);
   var v = 1 + Math.floor(rng() * 100);
   b.lastRoll = v;
+  b.rollShowV = v; b.rollShowT = 1.2; /* 开奖后数字定格 1.2 秒，让人看清摇出来是多少 */
   if (v >= b.jackpotLow){
+    b.rollShowCol = "#fbbf24";
     b.jackpotLow = 86;
     b.jackpotUntil = S.time + 8;
     b.jackpotHealAcc = 0;
@@ -5145,6 +5147,7 @@ function resolveRoll(b){
   } else {
     b.jackpotLow = Math.max(1, b.jackpotLow - 5);
     if (v <= 35){
+      b.rollShowCol = "#fb923c";
       S.stats.train++;
       maybeCopySkill(b, "train");
       sfx("train");
@@ -5153,6 +5156,7 @@ function resolveRoll(b){
       dealDamage(foe, 15, b, { skill:true, pctDmg:0.02, color:"#fbbf24", big:true, kx:dir, ky:0, kpow:720 }); /* 火车撞 15 点 + 强击退；咒术交流会额外敌方最大生命 2% */
       addText(b.x, b.y - b.r - 30, "火车撞！", "#fbbf24", 20);
     } else if (v <= 55){
+      b.rollShowCol = "#93c5fd";
       S.stats.doors++;
       maybeCopySkill(b, "door");
       sfx("door");
@@ -5166,10 +5170,12 @@ function resolveRoll(b){
       addParticles(foe.x, foe.y, 14, "#93c5fd", 150, 0.4, 3.5);
       addText(b.x, b.y - b.r - 30, "车门夹！", "#93c5fd", 18);
     } else if (v <= 75){
+      b.rollShowCol = "#4ade80";
       S.stats.healRoll++;
       maybeCopySkill(b, "healRoll");
       heal(b, 10);
     } else {
+      b.rollShowCol = "#f472b6";
       S.stats.fever++;
       maybeCopySkill(b, "fever");
       b.feverUntil = S.time + 6;
@@ -9333,6 +9339,7 @@ function timeSkill_hakari(b, foe, dt, act){
   if (b.type === "hakari"){
     /* 计时含摇奖本身，摇奖期间能正常移动撞击，撞墙不干扰进度 */
     if (act && canUseSkills(b)) b.slotT -= dt;
+    if (b.rollShowT > 0) b.rollShowT -= dt; /* 开奖定格显示倒计时 */
     if (b.rollT > 0){
       b.rollT -= dt;
       b.rollTickT -= dt;
@@ -14823,14 +14830,17 @@ function drawBall(ctx, b, t){
     circle(ctx, x, y, r*1.6); ctx.stroke();
     ctx.restore();
   }
-  /* 秤摇奖：摇奖期间在球上方画一台老虎机，三位数字快速滚动（摇奖本身之前没有任何画面） */
-  if (b.type === "hakari" && b.hp != null && b.rollT > 0){
-    var slotW = 92, slotH = 32, slotX = x - slotW / 2, slotY = y - r - slotH - 12;
-    var pulse = 0.65 + Math.sin(t * 18) * 0.35;
+  /* 秤摇奖：摇奖期间在球上方显示 1-100 的数字快速滚动；开奖后定格在真实摇出的数字上 1.2 秒 */
+  if (b.type === "hakari" && b.hp != null && (b.rollT > 0 || b.rollShowT > 0)){
+    var rolling = b.rollT > 0;
+    var slotW = 76, slotH = 32, slotX = x - slotW / 2, slotY = y - r - slotH - 12;
+    var slotCol = rolling ? "#fbbf24" : (b.rollShowCol || "#e5e7eb");
+    var slotNum = rolling ? (1 + (Math.floor(t / 0.07) * 37) % 100) : (b.rollShowV || 0);
+    var pulse = rolling ? (0.65 + Math.sin(t * 18) * 0.35) : 1;
     ctx.save();
-    ctx.shadowColor = "#f59e0b"; ctx.shadowBlur = 14 * pulse;
+    ctx.shadowColor = slotCol; ctx.shadowBlur = rolling ? 14 * pulse : 8;
     ctx.fillStyle = "rgba(12,8,24,.92)";
-    ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = 2;
+    ctx.strokeStyle = slotCol; ctx.lineWidth = 2;
     ctx.beginPath();
     var rr = 8;
     ctx.moveTo(slotX + rr, slotY);
@@ -14840,22 +14850,10 @@ function drawBall(ctx, b, t){
     ctx.arcTo(slotX, slotY, slotX + slotW, slotY, rr);
     ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.shadowBlur = 0;
-    /* 三位滚动数字：每 0.07 秒换一轮，与摇奖滴答声同节奏；三个转轮转速不同 */
-    var spin = Math.floor(t / 0.07);
-    ctx.fillStyle = "#fbbf24";
+    ctx.fillStyle = slotCol;
     ctx.font = "900 21px monospace";
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    for (var sd = 0; sd < 3; sd++){
-      var digit = (spin * (sd + 1) + sd * 3) % 10;
-      ctx.fillText(String(digit), slotX + slotW * (0.22 + sd * 0.28), slotY + slotH / 2 + 1);
-    }
-    ctx.restore();
-    /* 摇奖中的球身金色呼吸光圈 */
-    ctx.save();
-    ctx.strokeStyle = "rgba(251,191,36," + (0.35 + pulse * 0.45) + ")";
-    ctx.lineWidth = 2.5;
-    ctx.shadowColor = "#f59e0b"; ctx.shadowBlur = 10;
-    circle(ctx, x, y, r * 1.18 + Math.sin(t * 12) * 1.5); ctx.stroke();
+    ctx.fillText(String(slotNum), slotX + slotW / 2, slotY + slotH / 2 + 1);
     ctx.restore();
   }
   /* 血量不在球身上显示，统一看底部血条区 */
